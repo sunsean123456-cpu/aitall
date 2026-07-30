@@ -1,5 +1,5 @@
 import React from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { users, posts } from '../data/mockData';
 import ContentCard from '../components/ContentCard';
@@ -22,7 +22,7 @@ const AuthorProfile: React.FC = () => {
           {/* Avatar */}
           <div className="flex-shrink-0">
             <div className="w-32 h-32 rounded-2xl bg-gradient-to-br from-blue-400 to-purple-600 flex items-center justify-center text-white text-4xl font-bold">
-              {author.name.charAt(0)}
+              {(author.name || author.nickname).charAt(0)}
             </div>
           </div>
 
@@ -30,7 +30,7 @@ const AuthorProfile: React.FC = () => {
           <div className="flex-1">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
               <div>
-                <h1 className="text-3xl font-bold text-gray-900 mb-2">{author.name}</h1>
+                <h1 className="text-3xl font-bold text-gray-900 mb-2">{author.name || author.nickname}</h1>
                 <div className="flex items-center gap-3 mb-4">
                   <span className="px-3 py-1 bg-accent-100 text-accent-700 text-sm font-medium rounded-full">
                     {author.level}

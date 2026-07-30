@@ -1,26 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { users } from '../data/mockData';
+import { Post } from '../types';
 
 interface ContentCardProps {
-  post: {
-    id: string;
-    title: string;
-    category?: string;
-    tags: string[];
-    authorId: string;
-    question: string;
-    aiInsight: string;
-    userTakeaway: string;
-    likes: number;
-    comments: number;
-    collections: number;
-    date: string;
-  };
+  post: Post;
 }
 
 const ContentCard: React.FC<ContentCardProps> = ({ post }) => {
-  const author = users.find((u) => u.id === post.authorId) || users[0];
   const avatarColors = [
     'from-blue-400 to-blue-600',
     'from-purple-400 to-purple-600',
@@ -29,7 +15,7 @@ const ContentCard: React.FC<ContentCardProps> = ({ post }) => {
     'from-emerald-400 to-emerald-600',
     'from-amber-400 to-amber-600',
   ];
-  const colorIdx = post.authorId.charCodeAt(1) % avatarColors.length;
+  const colorIdx = post.author.id.charCodeAt(1) % avatarColors.length;
 
   return (
     <Link to={`/content/${post.id}`} className="block">
@@ -38,11 +24,13 @@ const ContentCard: React.FC<ContentCardProps> = ({ post }) => {
           {/* Author + Date */}
           <div className="flex items-center gap-3 mb-3">
             <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarColors[colorIdx]} flex items-center justify-center text-white font-semibold text-sm flex-shrink-0`}>
-              {author.name.charAt(0)}
+              {post.author.nickname.charAt(0)}
             </div>
             <div className="flex-1 min-w-0">
-              <Link to={`/author/${author.id}`} className="text-sm font-medium text-gray-900 hover:text-blue-600 truncate transition-colors">{author.name}</Link>
-              <div className="text-xs text-gray-500">{post.date}</div>
+              <Link to={`/author/${post.author.id}`} className="text-sm font-medium text-gray-900 hover:text-blue-600 truncate transition-colors">
+                {post.author.nickname}
+              </Link>
+              <div className="text-xs text-gray-500">{new Date(post.createdAt).toLocaleDateString()}</div>
             </div>
             {post.category && (
               <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-500 rounded-full flex-shrink-0">
@@ -88,15 +76,15 @@ const ContentCard: React.FC<ContentCardProps> = ({ post }) => {
           <div className="flex items-center justify-between pt-3 border-t border-gray-100 text-sm text-gray-500">
             <div className="flex items-center gap-1.5">
               <span>❤️</span>
-              <span className="text-xs">{post.likes}</span>
+              <span className="text-xs">{post.likesCount}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span>💬</span>
-              <span className="text-xs">{post.comments}</span>
+              <span className="text-xs">{post._count?.comments || post.commentsCount}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span>⭐</span>
-              <span className="text-xs">{post.collections}</span>
+              <span className="text-xs">{post.collectionsCount}</span>
             </div>
             <div className="text-xs text-blue-600 font-medium hover:text-blue-700">
               🔄 我也试试

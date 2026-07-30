@@ -1,9 +1,56 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { postAPI } from '../api';
 import ContentCard from '../components/ContentCard';
-import { posts as allPosts, dailyInsights as featuredInsights, trendingTags } from '../data/mockData';
+import { useTranslation } from 'react-i18next';
+import { Post } from '../types';
 
 const Home: React.FC = () => {
+  const { t } = useTranslation();
+  const [featuredInsights, setFeaturedInsights] = useState<Post[]>([]);
+  const [latestInsights, setLatestInsights] = useState<Post[]>([]);
+  const [trendingTags, setTrendingTags] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchHomeData = async () => {
+      try {
+        // Get featured insights (first 5 posts)
+        const allPosts = await postAPI.getAll({ limit: 10 });
+        setLatestInsights(allPosts.posts);
+        setFeaturedInsights(allPosts.posts.slice(0, 5));
+        
+        // Generate trending tags from popular posts
+        const allTags = allPosts.posts.flatMap((p: any) => p.tags);
+        const tagCounts: Record<string, number> = {};
+        allTags.forEach((tag: string) => {
+          tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+        });
+        
+        const sortedTags = Object.entries(tagCounts)
+          .sort(([,a], [,b]) => b - a)
+          .slice(0, 10)
+          .map(([tag]) => tag);
+        
+        setTrendingTags(sortedTags);
+      } catch (error) {
+        console.error('Failed to load home data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchHomeData();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-gray-500">Loading...</div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
@@ -35,27 +82,27 @@ const Home: React.FC = () => {
 
         <div className="relative max-w-5xl mx-auto px-4 text-center">
           <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4 leading-tight">
-            记录人与AI共同产生的
+            {t('hero.title')}
             <br />
             <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              每一次思想碰撞
+              {t('hero.subtitle')}
             </span>
           </h1>
           <p className="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">
-            发现全球用户如何通过AI解决问题、创造想法、改变认知。
+            {t('hero.subtitle')}
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link
               to="/explore"
               className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-medium rounded-full hover:opacity-90 transition-opacity shadow-lg shadow-blue-200"
             >
-              开始探索
+              {t('hero.explore')}
             </Link>
             <Link
               to="/publish"
               className="px-8 py-3 border-2 border-blue-600 text-blue-600 font-medium rounded-full hover:bg-blue-50 transition-colors"
             >
-              分享我的AI故事
+              {t('hero.share')}
             </Link>
           </div>
         </div>
@@ -67,17 +114,17 @@ const Home: React.FC = () => {
           <div className="flex items-center justify-center gap-8 md:gap-16 text-center">
             <div>
               <div className="text-2xl font-bold text-gray-900">12,847</div>
-              <div className="text-sm text-gray-500">篇洞察</div>
+              <div className="text-sm text-gray-500">{t('stats.insights')}</div>
             </div>
             <div className="w-px h-10 bg-gray-200" />
             <div>
               <div className="text-2xl font-bold text-gray-900">3,291</div>
-              <div className="text-sm text-gray-500">位创作者</div>
+              <div className="text-sm text-gray-500">{t('stats.creators')}</div>
             </div>
             <div className="w-px h-10 bg-gray-200" />
             <div>
               <div className="text-2xl font-bold text-gray-900">89,432</div>
-              <div className="text-sm text-gray-500">次共鸣</div>
+              <div className="text-sm text-gray-500">{t('stats.resonances')}</div>
             </div>
           </div>
         </div>
@@ -86,20 +133,17 @@ const Home: React.FC = () => {
       {/* 今日AI洞察 */}
       <section className="max-w-7xl mx-auto px-4 py-12">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-900">今日AI洞察</h2>
+          <h2 className="text-2xl font-bold text-gray-900">{t('home.dailyInsights')}</h2>
           <Link to="/explore" className="text-sm text-blue-600 hover:text-blue-700 font-medium">
-            查看全部 →
+            {t('home.viewAll')}
           </Link>
         </div>
         <div className="flex gap-5 overflow-x-auto pb-4 scrollbar-hide -mx-4 px-4 snap-x">
-          {featuredInsights.map((insight) => {
-            const post = allPosts.find((p) => p.id === insight.postId) || allPosts[0];
-            return (
-              <div key={insight.postId} className="flex-shrink-0 w-72 snap-start">
-                <ContentCard post={post} />
-              </div>
-            );
-          })}
+          {featuredInsights.map((post) => (
+            <div key={post.id} className="flex-shrink-0 w-72 snap-start">
+              <ContentCard post={post} />
+            </div>
+          ))}
         </div>
       </section>
 
@@ -107,9 +151,9 @@ const Home: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 py-12">
         <div className="flex flex-col lg:flex-row gap-8">
           <div className="flex-1">
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">最新洞察</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">{t('home.latestInsights')}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {allPosts.slice(0, 6).map((post) => (
+              {latestInsights.slice(0, 6).map((post) => (
                 <ContentCard key={post.id} post={post} />
               ))}
             </div>
@@ -118,17 +162,16 @@ const Home: React.FC = () => {
           {/* 热门话题 Sidebar */}
           <aside className="lg:w-72 flex-shrink-0">
             <div className="bg-white rounded-xl border border-gray-100 p-5 sticky top-24">
-              <h3 className="text-lg font-bold text-gray-900 mb-4">热门话题</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-4">{t('home.trendingTopics')}</h3>
               <div className="flex flex-wrap gap-2">
                 {trendingTags.map((tag) => (
                   <Link
-                    key={tag.name}
-                    to={`/explore?tag=${encodeURIComponent(tag.name)}`}
+                    key={tag}
+                    to={`/explore?tag=${encodeURIComponent(tag)}`}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 hover:bg-blue-50 hover:text-blue-600 text-gray-700 text-sm rounded-full transition-colors border border-gray-100"
                   >
                     <span>#</span>
-                    <span>{tag.name}</span>
-                    <span className="text-xs text-gray-400">{tag.count}</span>
+                    <span>{tag}</span>
                   </Link>
                 ))}
               </div>
