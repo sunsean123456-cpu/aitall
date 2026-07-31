@@ -47,7 +47,7 @@ router.post('/organize', async (req, res) => {
       return res.status(500).json({ error: 'AI service error', details: errText });
     }
 
-    const data = await response.json();
+    const data = await response.json() as any;
     const content = data.choices?.[0]?.message?.content || '';
 
     // Try to parse JSON from response
@@ -107,7 +107,7 @@ router.post('/chat', async (req, res) => {
       return res.status(500).json({ error: 'AI service error', details: errText });
     }
 
-    const data = await response.json();
+    const data = await response.json() as any;
     const reply = data.choices?.[0]?.message?.content || '抱歉，暂时无法回复。';
 
     res.json({ reply });
