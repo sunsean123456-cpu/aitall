@@ -21,3 +21,8 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# production env (contains secrets)
+.env.production
+*.tar.gz
+backend/dist/

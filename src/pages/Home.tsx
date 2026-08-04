@@ -17,11 +17,12 @@ const Home: React.FC = () => {
       try {
         // Get featured insights (first 5 posts)
         const allPosts = await postAPI.getAll({ limit: 10 });
-        setLatestInsights(allPosts.posts);
-        setFeaturedInsights(allPosts.posts.slice(0, 5));
+        const posts = Array.isArray(allPosts?.data) ? allPosts.data : (Array.isArray(allPosts?.posts) ? allPosts.posts : []);
+        setLatestInsights(posts);
+        setFeaturedInsights(posts.slice(0, 5));
         
         // Generate trending tags from popular posts
-        const allTags = allPosts.posts.flatMap((p: any) => p.tags);
+        const allTags = posts.flatMap((p: any) => p.tags || []);
         const tagCounts: Record<string, number> = {};
         allTags.forEach((tag: string) => {
           tagCounts[tag] = (tagCounts[tag] || 0) + 1;
@@ -81,10 +82,10 @@ const Home: React.FC = () => {
         </div>
 
         <div className="relative max-w-5xl mx-auto px-4 text-center">
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4 leading-tight">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 mb-4 leading-snug">
             {t('hero.title')}
             <br />
-            <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent whitespace-nowrap">
               {t('hero.subtitle')}
             </span>
           </h1>

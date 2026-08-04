@@ -44,7 +44,7 @@ const ContentCard: React.FC<ContentCardProps> = ({ post }) => {
 
           {/* Tags */}
           <div className="flex flex-wrap gap-1.5 mb-3">
-            {post.tags.slice(0, 3).map((tag) => (
+            {(post.tags || []).slice(0, 3).map((tag) => (
               <span
                 key={tag}
                 className="px-2.5 py-0.5 text-xs font-medium bg-blue-50 text-blue-600 rounded-full"
