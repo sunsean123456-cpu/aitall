@@ -85,12 +85,15 @@ const Home: React.FC = () => {
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 mb-4 leading-snug">
             {t('hero.title')}
             <br />
-            <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent whitespace-nowrap">
-              {t('hero.subtitle')}
+            <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+              {t('hero.subtitleLine1')}
+              <br />
+              {t('hero.subtitleLine2')}
             </span>
           </h1>
           <p className="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">
-            {t('hero.subtitle')}
+            {t('hero.subtitleLine1')}
+            {t('hero.subtitleLine2')}
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link

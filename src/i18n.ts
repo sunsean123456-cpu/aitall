@@ -17,7 +17,8 @@ const resources = {
       },
       hero: {
         title: '记录人与AI共同产生的每一次思想碰撞',
-        subtitle: '发现全球用户如何通过AI解决问题、创造想法、改变认知。',
+        subtitleLine1: '发现全球用户如何通过AI解决问题、',
+        subtitleLine2: '创造想法、改变认知。',
         explore: '开始探索',
         share: '分享我的AI故事',
       },
@@ -104,7 +105,8 @@ const resources = {
       },
       hero: {
         title: 'Record Every Thought Collision Between Humans and AI',
-        subtitle: 'Discover how users worldwide solve problems, create ideas, and change perspectives with AI.',
+        subtitleLine1: 'Discover how users worldwide solve problems,',
+        subtitleLine2: 'create ideas, and change perspectives with AI.',
         explore: 'Start Exploring',
         share: 'Share My AI Story',
       },
