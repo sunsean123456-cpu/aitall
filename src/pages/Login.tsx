@@ -21,7 +21,14 @@ const Login: React.FC = () => {
       localStorage.setItem('token', response.token);
       navigate('/');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Login failed');
+      const errMsg = err.response?.data?.error || err.response?.data?.message || '';
+      if (errMsg.includes('Invalid credentials')) {
+        setError('邮箱或密码错误');
+      } else if (errMsg) {
+        setError(errMsg);
+      } else {
+        setError('登录失败，请重试');
+      }
     } finally {
       setLoading(false);
     }

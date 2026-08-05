@@ -31,7 +31,16 @@ const Register: React.FC = () => {
       localStorage.setItem('token', response.token);
       navigate('/');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Registration failed');
+      const errMsg = err.response?.data?.error || err.response?.data?.message || '';
+      if (errMsg.includes('already registered')) {
+        setError('该邮箱已注册，请直接登录');
+      } else if (errMsg.includes('nickname')) {
+        setError('该昵称已被使用，请换一个');
+      } else if (errMsg) {
+        setError(errMsg);
+      } else {
+        setError('注册失败，请重试');
+      }
     } finally {
       setLoading(false);
     }
