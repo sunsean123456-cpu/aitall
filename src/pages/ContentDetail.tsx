@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { postAPI, commentAPI } from '../api';
-import { useTranslation } from 'react-i18next';
+import { postAPI, commentAPI, userAPI } from '../api';
 import { Post, Comment } from '../types';
 
-const ContentDetail: React.FC = () => {
-  const { t } = useTranslation();
+export default function ContentDetail() {
   const { id } = useParams<{ id: string }>();
   const [post, setPost] = useState<Post | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -14,20 +12,32 @@ const ContentDetail: React.FC = () => {
   const [error, setError] = useState('');
   const [liked, setLiked] = useState(false);
   const [collected, setCollected] = useState(false);
+  const [following, setFollowing] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         const postData = await postAPI.getById(id!);
-        setPost(postData.post);
+        setPost(postData);
         
         const commentsData = await commentAPI.getByPostId(id!, { limit: 20 });
-        setComments(commentsData.comments || []);
+        setComments(commentsData || []);
         
-        // Check if user has liked/collected this post
-        // This would require additional API calls based on auth state
-      } catch (err) {
-        setError('Failed to load content');
+        // Check interactions
+        try {
+          const [likeRes, collectRes, followRes] = await Promise.all([
+            postAPI.like(id!).then(() => true).catch(() => false),
+            postAPI.collect(id!).then(() => true).catch(() => false),
+            userAPI.checkFollowing(postData.author.id).then(res => res.following).catch(() => false),
+          ]);
+          setLiked(likeRes);
+          setCollected(collectRes);
+          setFollowing(followRes);
+        } catch (err) {
+          // Not logged in or other error, interactions will be handled on click
+        }
+      } catch (err: any) {
+        setError(err.response?.data?.error || '内容加载失败');
       } finally {
         setLoading(false);
       }
@@ -40,7 +50,6 @@ const ContentDetail: React.FC = () => {
     try {
       const response = await postAPI.like(id!);
       setLiked(response.liked);
-      // Update post like count locally
       if (post) {
         setPost({
           ...post,
@@ -56,7 +65,6 @@ const ContentDetail: React.FC = () => {
     try {
       const response = await postAPI.collect(id!);
       setCollected(response.collected);
-      // Update post collection count locally
       if (post) {
         setPost({
           ...post,
@@ -68,14 +76,23 @@ const ContentDetail: React.FC = () => {
     }
   };
 
+  const handleFollow = async () => {
+    if (!post) return;
+    try {
+      const response = await userAPI.follow(post.author.id);
+      setFollowing(response.following);
+    } catch (err) {
+      console.error('Failed to follow:', err);
+    }
+  };
+
   const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     if (!newComment.trim()) return;
     
     try {
       const response = await commentAPI.create({ postId: id!, content: newComment });
-      setComments([...comments, response.comment]);
+      setComments([response, ...comments]);
       setNewComment('');
     } catch (err) {
       console.error('Failed to add comment:', err);
@@ -85,7 +102,7 @@ const ContentDetail: React.FC = () => {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8 flex justify-center">
-        <div className="text-gray-500">Loading...</div>
+        <div className="text-gray-500">加载中...</div>
       </div>
     );
   }
@@ -101,16 +118,15 @@ const ContentDetail: React.FC = () => {
   if (!post) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8 flex justify-center">
-        <div className="text-gray-500">Content not found</div>
+        <div className="text-gray-500">内容不存在</div>
       </div>
     );
   }
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      {/* Breadcrumb */}
       <nav className="flex items-center gap-2 text-sm text-gray-500 mb-8">
-        <Link to="/explore" className="hover:text-primary-600">{t('nav.explore')}</Link>
+        <Link to="/explore" className="hover:text-blue-600">探索</Link>
         <span>/</span>
         <span className="text-gray-400">{post.category}</span>
         <span>/</span>
@@ -118,18 +134,15 @@ const ContentDetail: React.FC = () => {
       </nav>
 
       <div className="flex gap-8">
-        {/* Main Content */}
         <div className="flex-1 max-w-3xl">
-          {/* Title */}
           <h1 className="text-4xl font-bold text-gray-900 leading-tight mb-6" style={{ fontFamily: 'Georgia, serif' }}>
             {post.title}
           </h1>
 
-          {/* Author Bar */}
           <div className="flex items-center gap-4 mb-8 pb-6 border-b border-gray-200">
-            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary-400 to-accent-400 flex items-center justify-center text-white font-semibold text-lg">
+            <Link to={`/author/${post.author.id}`} className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-400 to-purple-600 flex items-center justify-center text-white font-semibold text-lg">
               {post.author.nickname.charAt(0)}
-            </div>
+            </Link>
             <div className="flex-1">
               <div className="flex items-center gap-2">
                 <Link to={`/author/${post.author.id}`} className="font-semibold text-gray-900 hover:text-blue-600 transition-colors">
@@ -138,63 +151,67 @@ const ContentDetail: React.FC = () => {
                 <span className="px-2 py-0.5 text-xs bg-accent-100 text-accent-600 rounded-full">{post.author.level}</span>
               </div>
               <div className="text-sm text-gray-500">
-                {new Date(post.createdAt).toLocaleDateString()} · {Math.ceil(post.question.length / 200)} {t('detail.readTime')}
+                {new Date(post.createdAt).toLocaleDateString()} · {Math.ceil((post.question.length + post.aiInsight.length + post.userTakeaway.length) / 200)} 分钟阅读
               </div>
             </div>
-            <button className="btn-secondary text-sm px-4 py-2">{t('detail.follow')}</button>
+            <button
+              onClick={handleFollow}
+              className={`btn-secondary text-sm px-4 py-2 ${
+                following ? 'bg-gray-100 text-gray-700' : 'bg-blue-600 text-white'
+              }`}
+            >
+              {following ? '已关注' : '关注'}
+            </button>
           </div>
 
-          {/* Content Sections */}
           <div className="prose prose-lg max-w-none">
-            {/* 原始问题 */}
             <section className="mb-10">
               <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900 mb-4">
-                <span className="text-2xl">🎯</span> {t('detail.originalQuestion')}
+                <span className="text-2xl">🎯</span> 我的问题
               </h2>
-              <div className="bg-gray-50 border-l-4 border-primary-400 rounded-r-lg p-6 text-gray-700 leading-relaxed">
+              <div className="bg-gray-50 border-l-4 border-blue-400 rounded-r-lg p-6 text-gray-700 leading-relaxed">
                 {post.question}
               </div>
             </section>
 
-            {/* AI交流过程 */}
-            <section className="mb-10">
-              <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900 mb-4">
-                <span className="text-2xl">💬</span> {t('detail.aiProcess')}
-              </h2>
-              <div className="space-y-4">
-                {post.chatHistory?.map((msg, idx) => (
-                  <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[85%] rounded-2xl px-5 py-4 ${
-                      msg.role === 'user'
-                        ? 'bg-primary-500 text-white rounded-br-md'
-                        : 'bg-white border border-gray-200 text-gray-700 rounded-bl-md shadow-sm'
-                    }`}>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-xs font-medium ${msg.role === 'user' ? 'text-primary-100' : 'text-accent-500'}`}>
-                          {msg.role === 'user' ? '👤 ' + t('detail.originalQuestion') : '🤖 AI'}
-                        </span>
+            {post.chatHistory?.length > 0 && (
+              <section className="mb-10">
+                <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900 mb-4">
+                  <span className="text-2xl">💬</span> AI交流过程
+                </h2>
+                <div className="space-y-4">
+                  {post.chatHistory.map((msg, idx) => (
+                    <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                      <div className={`max-w-[85%] rounded-2xl px-5 py-4 ${
+                        msg.role === 'user'
+                          ? 'bg-blue-500 text-white rounded-br-md'
+                          : 'bg-white border border-gray-200 text-gray-700 rounded-bl-md shadow-sm'
+                      }`}>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className={`text-xs font-medium ${msg.role === 'user' ? 'text-blue-100' : 'text-purple-500'}`}>
+                            {msg.role === 'user' ? '👤 用户' : '🤖 AI'}
+                          </span>
+                        </div>
+                        <p className="leading-relaxed text-[15px]">{msg.content}</p>
                       </div>
-                      <p className="leading-relaxed text-[15px]">{msg.content}</p>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+                  ))}
+                </div>
+              </section>
+            )}
 
-            {/* 关键洞察 */}
             <section className="mb-10">
               <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900 mb-4">
-                <span className="text-2xl">💡</span> {t('detail.keyInsight')}
+                <span className="text-2xl">💡</span> AI洞察
               </h2>
-              <div className="bg-gradient-to-br from-primary-50 to-accent-50 border border-primary-100 rounded-2xl p-6">
+              <div className="bg-gradient-to-br from-blue-50 to-purple-50 border border-blue-100 rounded-2xl p-6">
                 <p className="text-gray-800 leading-relaxed text-lg">{post.aiInsight}</p>
               </div>
             </section>
 
-            {/* 最终思考 */}
             <section className="mb-10">
               <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900 mb-4">
-                <span className="text-2xl">🌟</span> {t('detail.finalThought')}
+                <span className="text-2xl">🌟</span> 我的收获
               </h2>
               <div className="bg-green-50 border border-green-200 rounded-2xl p-6">
                 <p className="text-gray-800 leading-relaxed">{post.userTakeaway}</p>
@@ -202,52 +219,52 @@ const ContentDetail: React.FC = () => {
             </section>
           </div>
 
-          {/* Tags */}
           <div className="flex flex-wrap gap-2 mb-8">
-            {post.tags.map((tag) => (
-              <span key={tag} className="px-3 py-1.5 bg-gray-100 text-gray-600 text-sm rounded-full hover:bg-primary-50 hover:text-primary-600 cursor-pointer transition-colors">
+            {(post.tags || []).map((tag) => (
+              <span key={tag} className="px-3 py-1.5 bg-gray-100 text-gray-600 text-sm rounded-full hover:bg-blue-50 hover:text-blue-600 cursor-pointer transition-colors">
                 #{tag}
               </span>
             ))}
           </div>
 
-          {/* Action Bar */}
           <div className="flex items-center gap-6 py-6 border-t border-b border-gray-200 mb-10">
             <button
               onClick={handleLike}
               className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all ${liked ? 'bg-red-50 text-red-500' : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-500'}`}
             >
               <span>{liked ? '❤️' : '🤍'}</span>
-              <span>{t('card.resonance')} {post.likesCount}</span>
+              <span>共鸣 {post.likesCount}</span>
             </button>
-            <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-gray-100 text-gray-600 hover:bg-primary-50 hover:text-primary-600 transition-all">
+            <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-gray-100 text-gray-600 hover:bg-blue-50 hover:text-blue-600 transition-all">
               <span>💬</span>
-              <span>{t('card.comment')} {post._count?.comments || post.commentsCount}</span>
+              <span>评论 {comments.length}</span>
             </button>
             <button
               onClick={handleCollect}
               className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all ${collected ? 'bg-yellow-50 text-yellow-600' : 'bg-gray-100 text-gray-600 hover:bg-yellow-50 hover:text-yellow-600'}`}
             >
               <span>{collected ? '⭐' : '☆'}</span>
-              <span>{t('card.collect')} {post.collectionsCount}</span>
+              <span>收藏 {post.collectionsCount}</span>
             </button>
-            <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-primary-500 to-accent-500 text-white hover:shadow-md transition-all">
+            <Link
+              to="/publish"
+              className="flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 text-white hover:shadow-md transition-all"
+            >
               <span>🔄</span>
-              <span>{t('card.tryIt')}</span>
-            </button>
+              <span>我也试试</span>
+            </Link>
           </div>
 
-          {/* Comments */}
           <section className="mb-10">
             <h3 className="text-xl font-bold text-gray-900 mb-6">
-              {t('card.comment')} ({post._count?.comments || post.commentsCount})
+              评论 ({comments.length})
             </h3>
             
             <form onSubmit={handleCommentSubmit} className="mb-8">
               <textarea
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Add a comment..."
+                placeholder="添加评论..."
                 className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
                 rows={3}
               />
@@ -257,7 +274,7 @@ const ContentDetail: React.FC = () => {
                   disabled={!newComment.trim()}
                   className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-medium rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
                 >
-                  Comment
+                  发表评论
                 </button>
               </div>
             </form>
@@ -265,20 +282,22 @@ const ContentDetail: React.FC = () => {
             <div className="space-y-6">
               {comments.map((comment) => (
                 <div key={comment.id} className="flex gap-4">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-gray-300 to-gray-400 flex items-center justify-center text-white font-medium text-sm flex-shrink-0">
+                  <Link to={`/author/${comment.author.id}`} className="w-10 h-10 rounded-full bg-gradient-to-br from-gray-300 to-gray-400 flex items-center justify-center text-white font-medium text-sm flex-shrink-0">
                     {comment.author.nickname.charAt(0)}
-                  </div>
+                  </Link>
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="font-semibold text-gray-900 text-sm">{comment.author.nickname}</span>
+                      <Link to={`/author/${comment.author.id}`} className="font-semibold text-gray-900 text-sm hover:text-blue-600">
+                        {comment.author.nickname}
+                      </Link>
                       <span className="text-xs text-gray-400">
                         {new Date(comment.createdAt).toLocaleString()}
                       </span>
                     </div>
                     <p className="text-gray-600 text-sm leading-relaxed">{comment.content}</p>
                     <div className="flex gap-4 mt-2">
-                      <button className="text-xs text-gray-400 hover:text-primary-500">👍 Like</button>
-                      <button className="text-xs text-gray-400 hover:text-primary-500">💬 Reply</button>
+                      <button className="text-xs text-gray-400 hover:text-blue-500">👍 赞同</button>
+                      <button className="text-xs text-gray-400 hover:text-blue-500">💬 回复</button>
                     </div>
                   </div>
                 </div>
@@ -287,40 +306,37 @@ const ContentDetail: React.FC = () => {
           </section>
         </div>
 
-        {/* Right Sidebar */}
         <aside className="hidden lg:block w-80 flex-shrink-0">
           <div className="sticky top-24">
-            {/* 相似洞察 */}
             <div className="bg-white rounded-2xl p-6 shadow-sm mb-6">
-              <h3 className="font-bold text-gray-900 mb-4">{t('detail.similarInsights')}</h3>
+              <h3 className="font-bold text-gray-900 mb-4">相似内容</h3>
               <div className="space-y-4">
                 {Array.from({ length: 3 }).map((_, idx) => (
-                  <div key={idx} className="group">
-                    <h4 className="text-sm font-medium text-gray-700 group-hover:text-primary-600 line-clamp-2 transition-colors">
-                      Similar post title {idx + 1}
+                  <Link key={idx} to="#" className="group block">
+                    <h4 className="text-sm font-medium text-gray-700 group-hover:text-blue-600 line-clamp-2 transition-colors">
+                      相似的内容标题 {idx + 1}
                     </h4>
                     <p className="text-xs text-gray-400 mt-1">2026-07-30</p>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </div>
 
-            {/* 热门讨论 */}
             <div className="bg-white rounded-2xl p-6 shadow-sm">
-              <h3 className="font-bold text-gray-900 mb-4">{t('detail.hotDiscussions')}</h3>
+              <h3 className="font-bold text-gray-900 mb-4">热门讨论</h3>
               <div className="space-y-4">
                 {Array.from({ length: 4 }).map((_, idx) => (
-                  <div key={idx} className="flex gap-3">
+                  <Link key={idx} to="#" className="flex gap-3 group block">
                     <span className={`text-lg font-bold ${idx < 3 ? 'text-red-500' : 'text-gray-300'}`}>
                       {idx + 1}
                     </span>
                     <div className="flex-1">
-                      <h4 className="text-sm font-medium text-gray-700 group-hover:text-primary-600 line-clamp-2 transition-colors">
-                        Hot discussion title {idx + 1}
+                      <h4 className="text-sm font-medium text-gray-700 group-hover:text-blue-600 line-clamp-2 transition-colors">
+                        热门讨论标题 {idx + 1}
                       </h4>
                       <p className="text-xs text-gray-400 mt-1">❤️ {Math.floor(Math.random() * 100)}</p>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </div>
@@ -329,6 +345,4 @@ const ContentDetail: React.FC = () => {
       </div>
     </div>
   );
-};
-
-export default ContentDetail;
+}

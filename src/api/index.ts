@@ -21,8 +21,14 @@ export const authAPI = {
 
 // Post API
 export const postAPI = {
-  getAll: (params?: { category?: string; page?: number; limit?: number }) =>
+  getAll: (params?: { category?: string; page?: number; limit?: number; search?: string }) =>
     api.get('/posts', { params }).then(res => res.data),
+
+  getTrending: (limit?: number) =>
+    api.get('/posts/trending', { params: { limit } }).then(res => res.data),
+
+  getTrendingTags: () =>
+    api.get('/posts/tags/trending').then(res => res.data),
 
   getById: (id: string) =>
     api.get(`/posts/${id}`).then(res => res.data),
@@ -45,14 +51,32 @@ export const postAPI = {
 
 // User API
 export const userAPI = {
+  getMe: () =>
+    api.get('/users/me').then(res => res.data),
+
+  updateMe: (data: { nickname?: string; avatar?: string; bio?: string }) =>
+    api.put('/users/me', data).then(res => res.data),
+
+  getMyStats: () =>
+    api.get('/users/me/stats').then(res => res.data),
+
+  getMyLikes: (params?: { page?: number; limit?: number }) =>
+    api.get('/users/me/likes', { params }).then(res => res.data),
+
+  getMyCollections: (params?: { page?: number; limit?: number }) =>
+    api.get('/users/me/collections', { params }).then(res => res.data),
+
   getById: (id: string) =>
     api.get(`/users/${id}`).then(res => res.data),
 
   getUserPosts: (userId: string, params?: { page?: number; limit?: number }) =>
-    api.get(`/users/user/${userId}`, { params }).then(res => res.data),
+    api.get(`/users/${id}/posts`, { params }).then(res => res.data),
 
   follow: (id: string) =>
     api.post(`/users/${id}/follow`).then(res => res.data),
+
+  checkFollowing: (id: string) =>
+    api.get(`/users/${id}/following`).then(res => res.data),
 };
 
 // Comment API
@@ -71,4 +95,7 @@ export const commentAPI = {
 export const aiAPI = {
   organize: (data: { chatHistory: Array<{ role: string; content: string }>; originalQuestion?: string }) =>
     api.post('/ai/organize', data).then(res => res.data),
+
+  chat: (data: { message: string; history?: Array<{ role: string; content: string }> }) =>
+    api.post('/ai/chat', data).then(res => res.data),
 };

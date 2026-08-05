@@ -1,21 +1,42 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { postAPI } from '../api';
 import ContentCard from '../components/ContentCard';
-import { posts as latestInsights, trendingTags } from '../data/mockData';
+import { Post } from '../types';
 
-const categories = ['全部', '人生思考', '职业规划', '创业洞察', '教育', '科技', '生活', '情感', '学习'];
+const categories = ['全部', '教育', '科技', '生活', '情感', '学习', '工作', '创业'];
 
-const Explore: React.FC = () => {
+export default function Explore() {
   const [activeCategory, setActiveCategory] = useState('全部');
   const [searchQuery, setSearchQuery] = useState('');
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [trendingTags, setTrendingTags] = useState<Array<{ name: string; count: number }>>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filteredInsights = latestInsights.filter((insight) => {
-    const matchCategory = activeCategory === '全部' || insight.category === activeCategory;
-    const matchSearch =
-      !searchQuery ||
-      insight.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      insight.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchCategory && matchSearch;
-  });
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        const params: any = { limit: 20 };
+        if (activeCategory !== '全部') params.category = activeCategory;
+        if (searchQuery) params.search = searchQuery;
+
+        const [postsRes, tagsRes] = await Promise.all([
+          postAPI.getAll(params),
+          postAPI.getTrendingTags(),
+        ]);
+
+        setPosts(postsRes.data || []);
+        setTrendingTags(tagsRes || []);
+      } catch (err) {
+        console.error('Failed to load explore data:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [activeCategory, searchQuery]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
@@ -63,29 +84,30 @@ const Explore: React.FC = () => {
       </div>
 
       <div className="flex gap-8">
-        {/* Main Content - Masonry Grid */}
+        {/* Main Content */}
         <div className="flex-1">
-          <div className="columns-1 md:columns-2 xl:columns-3 gap-5 space-y-5">
-            {filteredInsights.map((insight) => (
-              <div key={insight.id} className="break-inside-avoid">
-                <ContentCard post={insight} />
-              </div>
-            ))}
-          </div>
-
-          {filteredInsights.length === 0 && (
+          {loading ? (
             <div className="text-center py-16 text-gray-400">
-              <p className="text-lg">暂无相关洞察</p>
-              <p className="text-sm mt-2">换个关键词试试吧</p>
+              <p className="text-lg">加载中...</p>
             </div>
-          )}
+          ) : (
+            <>
+              <div className="columns-1 md:columns-2 xl:columns-3 gap-5 space-y-5">
+                {posts.map((post) => (
+                  <div key={post.id} className="break-inside-avoid">
+                    <ContentCard post={post} />
+                  </div>
+                ))}
+              </div>
 
-          {/* Load More */}
-          <div className="text-center mt-10">
-            <button className="px-8 py-3 bg-white border border-gray-200 text-gray-700 font-medium rounded-full hover:bg-gray-50 transition-colors shadow-sm">
-              加载更多
-            </button>
-          </div>
+              {posts.length === 0 && (
+                <div className="text-center py-16 text-gray-400">
+                  <p className="text-lg">暂无相关洞察</p>
+                  <p className="text-sm mt-2">换个关键词试试吧</p>
+                </div>
+              )}
+            </>
+          )}
         </div>
 
         {/* Sidebar - Trending Tags */}
@@ -94,8 +116,9 @@ const Explore: React.FC = () => {
             <h3 className="text-lg font-bold text-gray-900 mb-4">🔥 热门话题</h3>
             <div className="space-y-2">
               {trendingTags.map((tag, idx) => (
-                <div
+                <Link
                   key={tag.name}
+                  to={`/explore?search=${encodeURIComponent(tag.name)}`}
                   className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2">
@@ -105,7 +128,7 @@ const Explore: React.FC = () => {
                     <span className="text-sm text-gray-700">#{tag.name}</span>
                   </div>
                   <span className="text-xs text-gray-400">{tag.count}</span>
-                </div>
+                </Link>
               ))}
             </div>
           </div>
@@ -113,6 +136,4 @@ const Explore: React.FC = () => {
       </div>
     </div>
   );
-};
-
-export default Explore;
+}
